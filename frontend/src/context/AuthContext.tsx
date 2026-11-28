@@ -8,6 +8,7 @@ import {
   obterStatusGovernancaProdutor,
   removerProdutorDaGovernanca,
 } from "../features/admin/adminStorage";
+import { listarMeusAnuncios } from "../features/ads/adsStorage";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useSyncExternalStore(subscribeSession, getSession, () => null);
@@ -72,6 +73,97 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => undefined);
     return () => controller.abort();
   }, [token, session?.conta?.tipo]);
+
+  // Sincroniza o login realizado pelo Modo Cofre do BALC com a sessão ativa do SafraDireta.
+  useEffect(() => {
+    const handleBalcAuthSync = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        token?: string;
+        conta?: {
+          id: string;
+          tipo: string;
+          nome: string;
+          email: string;
+          telefone?: string;
+          avatar_url?: string | null;
+          avatarUrl?: string | null;
+        };
+        vendedor?: { estado?: "PENDENTE" | "HABILITADO" | "REJEITADO" | "SUSPENSO" | "BANIDO" | null };
+      }>).detail;
+
+      if (!detail?.token || !detail?.conta?.id) return;
+      saveSession(
+        detail.token,
+        detail.conta,
+        detail.vendedor?.estado ?? null,
+        detail.conta.avatar_url || detail.conta.avatarUrl || undefined
+      );
+    };
+
+    window.addEventListener("balc:auth-sync", handleBalcAuthSync);
+    return () => window.removeEventListener("balc:auth-sync", handleBalcAuthSync);
+  }, []);
+
+  // Mantém o BALC sincronizado com a sessão atual do SafraDireta (inclusive após F5 ou logout).
+  useEffect(() => {
+    const publishAuth = () => {
+      window.dispatchEvent(
+        new CustomEvent("balc:host-auth", {
+          detail: { token: session?.token ?? null },
+        })
+      );
+    };
+
+    publishAuth();
+    window.addEventListener("balc:request-auth", publishAuth);
+    return () => window.removeEventListener("balc:request-auth", publishAuth);
+  }, [session?.token]);
+
+  // Publica um resumo leve dos anúncios do usuário logado para o BALC identificar lotes específicos (ex: editar).
+  useEffect(() => {
+    let active = true;
+    const publishContext = async () => {
+      let meusAnuncios: Array<Record<string, unknown>> = [];
+      if (session?.conta?.id) {
+        try {
+          const ads = await listarMeusAnuncios(session.conta.id);
+          meusAnuncios = ads.slice(0, 25).map((ad) => ({
+            id: ad.id,
+            titulo: ad.titulo,
+            categoria: ad.categoria,
+            cultura: ad.categoria === "GRAOS" ? ad.cultura : undefined,
+            especie: ad.categoria === "ANIMAL" ? ad.especie : undefined,
+            quantidadeSacas: ad.categoria === "GRAOS" ? ad.quantidadeSacas : undefined,
+            quantidadeCabecas: ad.categoria === "ANIMAL" ? ad.quantidadeCabecas : undefined,
+            precoTotal: ad.precoTotal,
+            cidade: ad.cidade,
+            uf: ad.uf,
+            status: ad.status,
+          }));
+        } catch {
+          meusAnuncios = [];
+        }
+      }
+      if (!active) return;
+      window.dispatchEvent(
+        new CustomEvent("balc:host-context", {
+          detail: {
+            rotaAtual: window.location.pathname + window.location.search,
+            meusAnuncios,
+          },
+        })
+      );
+    };
+
+    void publishContext();
+    window.addEventListener("balc:request-context", publishContext);
+    window.addEventListener("storage", publishContext);
+    return () => {
+      active = false;
+      window.removeEventListener("balc:request-context", publishContext);
+      window.removeEventListener("storage", publishContext);
+    };
+  }, [session?.conta?.id]);
 
   const signOut = useCallback(async () => {
     const current = getSession();
