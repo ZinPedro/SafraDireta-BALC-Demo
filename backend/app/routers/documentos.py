@@ -66,11 +66,19 @@ def visualizar(
     atual: dict = Depends(conta_autenticada),
     conn: Connection = Depends(get_connection),
 ):
+    from fastapi import Response
     dados = documento_service.arquivo_autorizado(conn, documento_id, atual["conta_id"])
     caminho = midia_service.pasta_uploads() / dados["chave_storage"]
-    if not caminho.is_file():
-        raise nao_encontrado("Documento não encontrado.")
-    return FileResponse(
-        caminho, media_type=dados["mime_type"], filename=dados["nome_original"],
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    headers = {"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"}
+    if caminho.is_file():
+        return FileResponse(
+            caminho, media_type=dados["mime_type"], filename=dados["nome_original"],
+            headers=headers,
+        )
+    if dados.get("conteudo"):
+        return Response(
+            content=bytes(dados["conteudo"]),
+            media_type=dados["mime_type"],
+            headers=headers,
+        )
+    raise nao_encontrado("Documento não encontrado.")

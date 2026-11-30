@@ -62,8 +62,15 @@ def detalhe(anuncio_id: UUID, conn: Connection = Depends(get_connection)):
     description="Público. Só para mídias de anúncios ATIVOS. Serve o arquivo para o front exibir.",
 )
 def arquivo_da_midia(midia_id: UUID, conn: Connection = Depends(get_connection)):
+    from fastapi import Response
     dados = catalogo_service.arquivo_da_midia(conn, midia_id)
     caminho = get_settings().upload_dir / dados["chave_storage"]
-    if not caminho.is_file():
-        raise nao_encontrado("Arquivo não encontrado.")
-    return FileResponse(caminho, media_type=dados["mime_type"])
+    if caminho.is_file():
+        return FileResponse(caminho, media_type=dados["mime_type"])
+    if dados.get("conteudo"):
+        return Response(
+            content=bytes(dados["conteudo"]),
+            media_type=dados["mime_type"],
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    raise nao_encontrado("Arquivo não encontrado.")

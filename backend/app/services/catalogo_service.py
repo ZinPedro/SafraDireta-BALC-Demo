@@ -197,8 +197,10 @@ def detalhe_publico(conn: Connection, anuncio_id) -> dict:
 
 
 def arquivo_da_midia(conn: Connection, midia_id) -> dict:
+    from app.services import midia_service
+    midia_service.garantir_coluna_conteudo(conn)
     linha = conn.execute(
-        f"""SELECT f.chave_storage, f.mime_type
+        f"""SELECT f.chave_storage, f.mime_type, f.conteudo
             FROM safradireta.midia_anuncio m
             JOIN safradireta.anuncio a ON a.id = m.anuncio_id
             JOIN safradireta.arquivo f ON f.id = m.arquivo_id AND f.removido_em IS NULL

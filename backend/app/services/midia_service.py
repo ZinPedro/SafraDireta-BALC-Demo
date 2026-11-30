@@ -41,6 +41,24 @@ def pasta_uploads() -> Path:
     return get_settings().upload_dir
 
 
+_COLUNA_CONTEUDO_VERIFICADA = False
+
+
+def garantir_coluna_conteudo(conn: Connection) -> bool:
+    """Garante que a coluna conteudo (bytea) exista em safradireta.arquivo."""
+    global _COLUNA_CONTEUDO_VERIFICADA
+    if _COLUNA_CONTEUDO_VERIFICADA:
+        return True
+    try:
+        conn.execute(
+            "ALTER TABLE safradireta.arquivo ADD COLUMN IF NOT EXISTS conteudo bytea"
+        )
+        _COLUNA_CONTEUDO_VERIFICADA = True
+        return True
+    except Exception:
+        return False
+
+
 def gerar_chave_storage() -> str:
     """Gera um identificador unico para o arquivo."""
     return uuid4().hex
@@ -198,7 +216,8 @@ def cadastrar_midia(
             # Salva o arquivo físico.
             chave, caminho = salvar_arquivo(conteudo, mime_type)
 
-            # Registra os metadados do arquivo.
+            # Registra os metadados e o conteúdo do arquivo no banco.
+            garantir_coluna_conteudo(conn)
             arquivo = conn.execute(
                 """
                 INSERT INTO safradireta.arquivo
@@ -208,9 +227,10 @@ def cadastrar_midia(
                         nome_original,
                         mime_type,
                         tamanho_bytes,
-                        checksum
+                        checksum,
+                        conteudo
                     )
-                VALUES (%s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING id
                 """,
                 (
@@ -220,6 +240,7 @@ def cadastrar_midia(
                     mime_type,
                     len(conteudo),
                     hashlib.sha256(conteudo).hexdigest(),
+                    conteudo,
                 ),
             ).fetchone()
 

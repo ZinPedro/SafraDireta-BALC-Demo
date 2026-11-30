@@ -52,12 +52,13 @@ def cadastrar(conn: Connection, anuncio_id, conta_id, tipo: str, nome: str, cont
             if anuncio["estado_comercial"] in ("VENDIDO", "CANCELADO"):
                 raise conflito("Não é possível anexar documentos a um anúncio encerrado.")
             chave, caminho = midia_service.salvar_arquivo(conteudo, mime)
+            midia_service.garantir_coluna_conteudo(conn)
             arquivo = conn.execute(
                 """INSERT INTO safradireta.arquivo
-                       (conta_enviante_id, chave_storage, nome_original, mime_type, tamanho_bytes, checksum)
-                   VALUES (%s, %s, %s, %s, %s, %s)
+                       (conta_enviante_id, chave_storage, nome_original, mime_type, tamanho_bytes, checksum, conteudo)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)
                    RETURNING id, criado_em""",
-                (conta_id, chave, nome, mime, len(conteudo), checksum),
+                (conta_id, chave, nome, mime, len(conteudo), checksum, conteudo),
             ).fetchone()
             documento = conn.execute(
                 """INSERT INTO safradireta.documento_anuncio (anuncio_id, arquivo_id, tipo)
@@ -162,8 +163,10 @@ def decidir(conn: Connection, solicitacao_id, conta_id, status: str, motivo: str
 
 
 def arquivo_autorizado(conn: Connection, documento_id, conta_id) -> dict:
+    from app.services import midia_service
+    midia_service.garantir_coluna_conteudo(conn)
     linha = conn.execute(
-        """SELECT f.chave_storage, f.mime_type, f.nome_original,
+        """SELECT f.chave_storage, f.mime_type, f.nome_original, f.conteudo,
                   a.vendedor_id = %(conta)s OR (
                       a.estado_comercial = 'ATIVO' AND a.estado_moderacao = 'LIBERADO'
                       AND EXISTS (
