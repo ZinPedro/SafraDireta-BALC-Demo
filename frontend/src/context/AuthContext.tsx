@@ -104,11 +104,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearSession();
     };
 
+    const handleBalcSellerEnabled = () => {
+      updateSession({ vendedorEstado: "HABILITADO" });
+    };
+
     window.addEventListener("balc:auth-sync", handleBalcAuthSync);
     window.addEventListener("balc:auth-logout", handleBalcLogout);
+    window.addEventListener("balc:seller-enabled", handleBalcSellerEnabled);
     return () => {
       window.removeEventListener("balc:auth-sync", handleBalcAuthSync);
       window.removeEventListener("balc:auth-logout", handleBalcLogout);
+      window.removeEventListener("balc:seller-enabled", handleBalcSellerEnabled);
     };
   }, []);
 
