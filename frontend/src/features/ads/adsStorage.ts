@@ -509,6 +509,23 @@ export async function listarMeusAnuncios(vendedorId: string): Promise<Marketplac
               ad.observacoesEncerramento = apiAd.observacoesEncerramento;
               alterouStorage = true;
             }
+            const adaptado = adaptarAnuncioDaApiParaFrontend(apiAd);
+            if (
+              adaptado.fotos &&
+              adaptado.fotos.length > 0 &&
+              JSON.stringify(ad.fotos) !== JSON.stringify(adaptado.fotos)
+            ) {
+              ad.fotos = adaptado.fotos;
+              ad.imagemUrl = adaptado.imagemUrl;
+              alterouStorage = true;
+            } else if (
+              adaptado.imagemUrl &&
+              ad.imagemUrl !== adaptado.imagemUrl &&
+              (!ad.fotos || ad.fotos.length === 0)
+            ) {
+              ad.imagemUrl = adaptado.imagemUrl;
+              alterouStorage = true;
+            }
           }
         } catch {
           /* mantém local se não conseguir verificar */
