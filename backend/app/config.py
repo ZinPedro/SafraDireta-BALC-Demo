@@ -27,7 +27,7 @@ def get_settings() -> Settings:
     _carregar_env()
     origens = os.environ.get("CORS_ORIGINS", "http://localhost:5173")
     return Settings(
-    cors_origins=[o.strip() for o in origens.split(",") if o.strip()],
+    cors_origins=[o.strip().rstrip("/") for o in origens.split(",") if o.strip()],
     sessao_horas=int(os.environ.get("SESSAO_HORAS", "12")),
     upload_dir=Path(
         os.environ.get(
