@@ -80,10 +80,7 @@ function sanitizeContaForStorage(conta: SessionConta): SessionConta {
 
 function isBuyerOnlyAccount(conta?: Partial<SessionConta> | null): boolean {
   if (!conta) return false;
-  return (
-    conta.id === "a7f57e8e-d032-4107-963c-2de3a078fe13" ||
-    conta.email?.toLowerCase() === "pedro.h.c.zin@gmail.com"
-  );
+  return conta.id === "a7f57e8e-d032-4107-963c-2de3a078fe13";
 }
 
 function read(): Session | null {

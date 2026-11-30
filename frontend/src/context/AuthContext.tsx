@@ -149,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         new CustomEvent("balc:host-context", {
           detail: {
             rotaAtual: window.location.pathname + window.location.search,
+            vendedorEstado: session?.vendedorEstado ?? null,
             meusAnuncios,
           },
         })
@@ -163,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("balc:request-context", publishContext);
       window.removeEventListener("storage", publishContext);
     };
-  }, [session?.conta?.id]);
+  }, [session?.conta?.id, session?.vendedorEstado]);
 
   const signOut = useCallback(async () => {
     const current = getSession();
