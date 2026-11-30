@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Body, Depends, File, UploadFile
 from psycopg import Connection
 
