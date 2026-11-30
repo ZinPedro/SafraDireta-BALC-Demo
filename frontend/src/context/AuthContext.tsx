@@ -100,8 +100,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     };
 
+    const handleBalcLogout = () => {
+      clearSession();
+    };
+
     window.addEventListener("balc:auth-sync", handleBalcAuthSync);
-    return () => window.removeEventListener("balc:auth-sync", handleBalcAuthSync);
+    window.addEventListener("balc:auth-logout", handleBalcLogout);
+    return () => {
+      window.removeEventListener("balc:auth-sync", handleBalcAuthSync);
+      window.removeEventListener("balc:auth-logout", handleBalcLogout);
+    };
   }, []);
 
   // Mantém o BALC sincronizado com a sessão atual do SafraDireta (inclusive após F5 ou logout).
