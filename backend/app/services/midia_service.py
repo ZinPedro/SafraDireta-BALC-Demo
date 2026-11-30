@@ -363,3 +363,51 @@ def validar_video_real(conteudo: bytes) -> None:
     finally:
         if caminho is not None:
             caminho.unlink(missing_ok=True)
+
+
+def remover_midia(conn: Connection, anuncio: dict, midia_id) -> None:
+    """Remove uma foto/video do anuncio e promove a proxima foto a capa se necessario."""
+    with conn.transaction():
+        removida = conn.execute(
+            """
+            DELETE FROM safradireta.midia_anuncio
+            WHERE id = %s AND anuncio_id = %s
+            RETURNING arquivo_id, capa
+            """,
+            (midia_id, anuncio["id"]),
+        ).fetchone()
+
+        if removida is None:
+            raise nao_encontrado("Mídia não encontrada neste anúncio.")
+
+        if removida["capa"]:
+            proxima = conn.execute(
+                """
+                SELECT id FROM safradireta.midia_anuncio
+                WHERE anuncio_id = %s AND tipo = 'FOTO'
+                ORDER BY ordem ASC
+                LIMIT 1
+                """,
+                (anuncio["id"],),
+            ).fetchone()
+            if proxima:
+                conn.execute(
+                    "UPDATE safradireta.midia_anuncio SET capa = true WHERE id = %s",
+                    (proxima["id"],),
+                )
+
+        arq = conn.execute(
+            """
+            UPDATE safradireta.arquivo
+            SET removido_em = now()
+            WHERE id = %s AND removido_em IS NULL
+            RETURNING chave_storage
+            """,
+            (removida["arquivo_id"],),
+        ).fetchone()
+
+    if arq and arq.get("chave_storage"):
+        try:
+            (pasta_uploads() / arq["chave_storage"]).unlink(missing_ok=True)
+        except OSError:
+            pass

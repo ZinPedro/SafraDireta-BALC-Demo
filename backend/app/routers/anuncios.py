@@ -103,6 +103,23 @@ async def adicionar_midia(
         await arquivo.close()
 
 
+@router.delete(
+    "/{anuncio_id}/midias/{midia_id}",
+    status_code=204,
+    summary="Remover foto ou vídeo do anúncio",
+    description="Remove uma mídia existente do anúncio do vendedor.",
+)
+def remover_midia(
+    midia_id: UUID,
+    anuncio: dict = Depends(anuncio_do_dono),
+    atual: dict = Depends(vendedor_habilitado),
+    conn: Connection = Depends(get_connection),
+):
+    from fastapi import Response
+    midia_service.remover_midia(conn, anuncio, midia_id)
+    return Response(status_code=204)
+
+
 # Os contratos da Sprint 3 usam /api/anuncios e mantêm as ações restritas ao dono.
 ciclo_router = APIRouter(prefix="/api/anuncios", tags=["Anúncios"])
 

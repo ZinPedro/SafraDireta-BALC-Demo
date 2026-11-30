@@ -268,7 +268,17 @@ export function AnimalAdCreatePage({ onOpenDialog, mode = "create" }: AnimalAdCr
   }
 
   function removerFoto(index: number) {
+    const removida = fotos[index];
     setFotos((prev) => prev.filter((_, i) => i !== index));
+    if (id && session?.token && typeof removida === "string") {
+      const match = removida.match(/\/api\/midias\/([0-9a-f-]+)/i);
+      if (match?.[1]) {
+        void fetch(`/api/vendedor/anuncios/${id}/midias/${match[1]}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${session.token}` },
+        }).catch(() => {});
+      }
+    }
   }
 
   function handleVideoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
